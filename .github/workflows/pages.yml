@@ -29,13 +29,13 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
-      # Embodied Fly Lab: expert board (simple + expert view, audits, videos) and 3D replay, static files from web/
-      - run: cp -R web frontend/dist/lab
+      # Embodied Fly Lab: expert board (simple + expert view, audits, videos) and 3D replay, static files from web/ served at the site root; old Vite replay viewer under /replay/
+      - run: mkdir -p site && cp -R web/. site/ && cp -R frontend/dist site/replay
       - uses: actions/configure-pages@v5
         if: github.repository == 'valleebo/FlyBrainLab'
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: frontend/dist
+          path: site
   deploy:
     if: github.repository == 'valleebo/FlyBrainLab'
     environment:
