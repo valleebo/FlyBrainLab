@@ -1,0 +1,123 @@
+FLYBRAINLAB – JURY NOTES
+
+WHAT IT IS
+- AI agents run experiments on a complete simulated fruit-fly brain, connected to a physics fly body
+- Every result is compared with published experiments on real flies
+- Goal: test candidate neurons on the computer first, so labs only run the most promising real experiments
+
+WHY IT MATTERS
+- One real fly experiment needs its own genetic fly line, which takes weeks
+- Hundreds of candidates: 326 visual cell types alone
+- FlyBrainLab ranks and tests them in simulation, then gives the lab a shortlist
+- Users: fly neuroscience labs, connectome research groups, teaching
+
+BRAIN MODEL
+- Data: FlyWire connectome v783 (Nature 2024), the complete adult fly brain map
+- 138,639 neurons, 15.1 million connections
+- Model: leaky integrate-and-fire network, after Shiu et al. 2024 (Nature)
+- Each neuron adds up its inputs and fires when it crosses a threshold
+- Re-implemented in fast Python; matches the original model at r = 0.999
+- Stimulation: random spikes at a chosen rate into one cell type (computer version of optogenetics)
+- Readout: average firing rate (Hz = spikes per second) over 1 simulated second
+- Speed: about 1 s of computer time per simulated second; all 326 cell types screened in about 7 minutes
+- Simplified: same parameters for every neuron, no learning, no neuromodulators, brain only (no nerve cord)
+
+BRIDGE (BRAIN → BODY)
+- The nerve cord isn't in the brain map, so brain signals are translated by hand-written rules from papers
+- Walking: P9 → forward, MDN → backward, left/right difference (DNa01/DNa02) → turning
+- Flight: giant fiber above about 74 Hz → takeoff, DNg02 → stronger wingbeat
+- Frozen with a version fingerprint before the comparisons, so it couldn't be tuned afterwards
+- This part is our assumption, not biology
+
+BODY
+- MuJoCo: physics engine used in robotics (open source, Google DeepMind)
+- Walking: flygym 2.1 / NeuroMechFly (EPFL)
+- Flying: FlyBody (Janelia + DeepMind, Nature 2025)
+- Flight simplified: simplified wing aerodynamics, hand-built balance controller
+- Open loop: no feedback from body to brain
+
+MOVEMENT VERIFIER
+- Checks whether the body really did what the brain asked
+- Referee 1: recalculates the movement from raw position data with its own formulas
+- Referee 2: Claude looks at 16 video frames without knowing the expected result ("blind")
+- "Correct" only if both agree; otherwise "uncertain", never upgraded
+- Caught a steering bug we planted on purpose
+
+AI AGENTS
+- Framework: Omnigent (Databricks, open source); models: Claude Sonnet and Haiku
+- Supervisor plus 8 specialists: Literature, Hypothesis, Planner, Safety, Runner, Movement verifier, Analysis, Record keeper
+- Only the Runner can start simulations
+- Planner must propose at least 2 experiment options, estimate their cost, and fit a 10-unit budget
+  - Example: testing all 326 types = 82.5 units → rejected; 10-candidate screen + 2 flights = 9.8 units → chosen
+- Every step is written to a research log with sources
+- About 10 minutes and about $1 in AI calls per session
+
+HUMAN CONTROL AND SAFETY
+- The human sets the research question; the agents can't change it
+- Body runs need human approval, enforced in code
+- In the recorded runs, that approval was given once at launch, not click by click
+- Hard limits always active: max 40 candidates per screen, max 6 body runs, AI spend asks at $2 and stops at $3
+- Agent hypotheses are labelled "agent-generated"; references must come from real search tools
+
+RESULTS
+- 6 of 9 published experiments match at brain level
+  - 6 agree, 2 agree only with strong stimulation, 1 disagrees
+  - Only experiments where the brain decides by itself are counted
+  - 12 checks that only test our own bridge are excluded
+- If asked "8 of 9 vs 6 of 9": 8 of 9 includes checks that are true by construction; 6 of 9 is the strict count
+- 37 of 37 experiments reproduced exactly by an independent audit, 4 live sessions, 0 failures
+- 25× fewer simulations to the first hit than random order (1 vs about 25)
+  - Only 5× against a smarter simple method
+  - Counts computer experiments, not lab time
+  - Faster to the FIRST hit, not to ALL hits
+
+TAKEOFF EXPERIMENT
+- Agents switch on LPLC2 ("something is coming" eye cells)
+- The signal reaches the giant-fiber escape neuron through the wiring: 158 Hz → the fly takes off
+- Control: giant fiber switched off → 0 Hz, no takeoff
+- Comparison: switching on MDN instead → giant fiber 0 Hz, the fly walks backward
+- Brain part (LPLC2 → giant fiber) comes from the wiring; giant fiber → takeoff is our hand-built rule
+
+BACKWARD WALKING "CONFLICT"
+- Real flies back away when LPLC2 is switched on (Wu et al. 2016)
+- In our model, LPLC2 only reaches the escape neuron; MDN (the backing-away neurons) stays at 0 Hz
+- LC16 reaches MDN only with strong stimulation
+- Possible reasons: the pathway runs through the nerve cord, the model is too simple, or the stimulation isn't realistic
+- The agents flagged it openly and reopened the assumption
+
+LC17 DISCOVERY
+- With gentle stimulation, LC17 drove the escape neuron most strongly of the types tested (69 Hz at 10 Hz drive)
+- Still did with LC4, LC6 and LPLC2 switched off (one run)
+- Not linked to escape in our literature set → a new prediction
+- Not yet tested in a real fly
+
+DATA SOURCES
+- Brain wiring: FlyWire v783, via the Shiu et al. 2024 GitHub repository
+- Neuron names: official FlyWire annotations
+- Bodies: flygym/NeuroMechFly, FlyBody, MuJoCo
+- Papers: agents search Europe PMC and OpenAlex
+- Answer key: 26 published findings from 15 papers
+- All references resolve, and all evidence quotes appear word for word in the abstracts
+- Every input file version-pinned with a checksum in data/manifest.json
+
+LIMITATIONS
+- Everything is a prediction until tested in real flies
+- Brain-to-body link is hand-built (no nerve-cord connectome)
+- No feedback from body to brain
+- Mostly one random seed per condition
+- 25× is partly circular: ranking and simulation use the same wiring map
+- Flight is simplified, not calibrated to real flies
+
+WHAT'S NEW
+- Shiu et al. 2024 simulated the brain alone
+- We add: a physical body, AI agents running the full research loop with safety rules, an independent movement verifier and audit, and testable predictions (LC17)
+
+NEXT STEPS
+- Re-screen with gentle, realistic stimulation
+- Test LC17, LC6 and LPC1 in real flies
+- Replace the hand-built bridge with the nerve-cord connectome
+- Add feedback from body to brain
+- Same approach could work for other animals as their connectomes get mapped
+
+IF YOU DON'T KNOW
+- "It's documented in our repository, which separates what we measured from what we assumed. I'd rather not guess."
